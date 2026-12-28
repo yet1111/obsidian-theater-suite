@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN" data-atmosphere="amber_hearth" data-bg-dim="mid" data-font-size="md">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>指尖剧场 · 黑曜桌面工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/desktop/assets/tokens-and-layout.css">
+  <link rel="stylesheet" href="/desktop/assets/components.css">
+  <link rel="stylesheet" href="/desktop/assets/overlays.css">
+</head>
+<body>
+  <div class="backdrop-stage" aria-hidden="true">
+    <img id="backdrop-photo" class="backdrop-photo" alt="" hidden>
+    <div class="backdrop-vignette"></div>
+  </div>
+
+  <div id="app-shell" class="app-shell">
+    <header class="topbar obsidian-bar">
+      <div class="topbar-brand-group">
+        <button id="btn-toggle-left" class="ghost-link" type="button" title="收折或展开左栏 (Cmd+\)">目录</button>
+        <h1 class="brand-wordmark">指尖剧场</h1>
+        <span id="active-book-headline" class="active-book-headline">加载书架中…</span>
+        <span id="active-book-meta" class="active-book-meta"></span>
+      </div>
+
+      <div class="topbar-controls">
+        <button id="btn-open-merge-desk" class="action-btn action-btn-alert" type="button" hidden>
+          审阅离线分叉 (<span id="pending-forks-count">0</span>)
+        </button>
+
+        <div id="atmosphere-switcher" class="segmented" role="group" aria-label="暗夜阅读氛围">
+          <button type="button" data-atmo="amber_hearth" aria-pressed="true">琥珀</button>
+          <button type="button" data-atmo="indigo_rain" aria-pressed="false">夜雨</button>
+          <button type="button" data-atmo="jade_ink" aria-pressed="false">墨玉</button>
+          <button type="button" data-atmo="frost_moon" aria-pressed="false">霜月</button>
+          <button type="button" data-atmo="crimson_tea" aria-pressed="false">绯茶</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="阅读字族">
+          <button type="button" data-reader-font="sans" aria-pressed="true">黑体</button>
+          <button type="button" data-reader-font="serif" aria-pressed="false">宋体</button>
+        </div>
+
+        <button id="btn-wide-focus" class="ghost-link" type="button" aria-pressed="false" title="宽幅专注阅读">专注</button>
+        <button id="btn-toggle-right" class="ghost-link" type="button" title="收折或展开右栏">设定</button>
+        <button id="btn-logout" class="ghost-link" type="button" title="退出当前桌面会话">锁定</button>
+      </div>
+    </header>
+
+    <main id="workspace-grid" class="workspace-grid">
+      <!-- 左栏：书架、章节（含 app_f_* 手机分支）与双端同步状态 -->
+      <aside class="side-pane side-pane-left" aria-label="书架与章节目录">
+        <div class="pane-scroll">
+          <section class="pane-section">
+            <div class="section-header-row">
+              <h2 class="section-heading">书架</h2>
+              <button id="btn-refresh-all" class="ghost-link" type="button">刷新</button>
+            </div>
+            <ul id="bookshelf-list" class="item-list"></ul>
+          </section>
+
+          <section class="pane-section">
+            <div class="section-header-row">
+              <h2 class="section-heading">章节与分支</h2>
+              <button id="btn-new-chapter" class="action-btn" type="button">新建章节</button>
+            </div>
+            <div id="chapter-filter-bar" class="segmented" role="tablist" aria-label="章节来源筛选">
+              <button type="button" role="tab" data-chapter-filter="all" aria-selected="true">全部</button>
+              <button type="button" role="tab" data-chapter-filter="app" aria-selected="false">联动章</button>
+              <button type="button" role="tab" data-chapter-filter="fork" aria-selected="false">手机分支</button>
+              <button type="button" role="tab" data-chapter-filter="desktop" aria-selected="false">旧桌面</button>
+            </div>
+            <ul id="chapters-list" class="item-list"></ul>
+          </section>
+        </div>
+
+        <footer class="pane-footer">
+          <span id="sse-status-text">事件总线连接中…</span>
+          <button id="btn-open-merge-footer" class="ghost-link" type="button">合并台</button>
+        </footer>
+      </aside>
+
+      <!-- 中栏：精装大屏阅读、双向实时接力同看与双引擎续写输入坞 -->
+      <section class="reader-stage" aria-label="正文阅读与续写舞台">
+        <div id="live-relay-banner" class="relay-live-banner obsidian-glass" hidden>
+          <span id="live-relay-label" class="visually-hidden">正在实时同步手机端续写…</span>
+          <span id="streaming-status" class="stream-status turn-time" data-health="live" hidden>
+            <span id="streaming-dot" aria-hidden="true"></span>
+            <span id="streaming-status-note" role="status"></span>
+            <span id="streaming-elapsed" role="timer" aria-label="本轮耗时"></span>
+          </span>
+          <button id="btn-cancel-stream" class="ghost-link" type="button">停止生成</button>
+        </div>
+
+        <div id="reader-timeline" class="reader-timeline">
+          <div id="reader-sheet" class="reader-sheet" data-font="sans">
+            <details id="recap-fold" class="recap-fold" hidden>
+              <summary id="recap-summary">前情提要</summary>
+              <div id="recap-body"></div>
+            </details>
+
+            <div id="messages-container"></div>
+
+            <article id="streaming-turn-box" class="turn-article" hidden>
+              <span id="streaming-speaker" class="visually-hidden">正在入戏…</span>
+              <div id="streaming-prose" class="turn-prose"></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="composer-wrap">
+          <form id="composer-form" class="composer-dock obsidian-glass">
+            <div class="composer-top-row">
+              <div class="topbar-controls">
+                <label class="visually-hidden" for="model-select">选择续写模型</label>
+                <select id="model-select" class="select-clean" aria-label="续写引擎与模型"></select>
+                <button id="btn-suggest" class="ghost-link" type="button">灵感代拟</button>
+                <button id="btn-rehearse" class="ghost-link" type="button">演前试走</button>
+                <button id="btn-propose-archive" class="ghost-link" type="button">结构化存档</button>
+              </div>
+              <span id="composer-mode-hint" class="turn-time">Cmd+Enter 发送</span>
+            </div>
+
+            <div class="composer-input-row">
+              <textarea
+                id="composer-input"
+                class="composer-textarea"
+                rows="2"
+                placeholder="输入动作与对白，或输入 ((导演备注))…"
+              ></textarea>
+              <button id="btn-cancel-edit" class="ghost-link" type="button" hidden>取消改写</button>
+              <button id="btn-send" class="action-btn action-btn-primary" type="submit">续写</button>
+            </div>
+
+            <div id="director-drawer" class="director-drawer" hidden></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 右栏：关系状态、配角记忆、世界书命中速查与 2K 立绘剧照浏览 -->
+      <aside class="side-pane side-pane-right" aria-label="角色状态、世界书与立绘相册">
+        <div class="pane-scroll">
+          <div id="right-tabs" class="segmented" role="tablist" aria-label="设定透视面板">
+            <button type="button" role="tab" data-right-tab="state" aria-selected="true">关系与记忆</button>
+            <button type="button" role="tab" data-right-tab="lore" aria-selected="false">世界书</button>
+            <button type="button" role="tab" data-right-tab="gallery" aria-selected="false">2K 立绘剧照</button>
+          </div>
+
+          <section id="tab-panel-state" class="pane-section" role="tabpanel">
+            <h2 class="section-heading">当前停点与关系</h2>
+            <dl id="state-overview-dl" class="kv-dl"></dl>
+
+            <div class="pane-section">
+              <h2 class="section-heading">有效约定与已解锁事实</h2>
+              <ul id="state-facts-list" class="plain-list"></ul>
+            </div>
+
+            <div class="pane-section">
+              <h2 class="section-heading">角色与配角记忆</h2>
+              <div id="cast-memory-box"></div>
+            </div>
+          </section>
+
+          <section id="tab-panel-lore" class="pane-section" role="tabpanel" hidden>
+            <div class="section-header-row">
+              <h2 class="section-heading">世界书命中速查</h2>
+              <span id="lore-summary-stat" class="turn-time"></span>
+            </div>
+            <ul id="lore-cards-list" class="item-list"></ul>
+            <div id="lore-entry-viewer" class="pane-section" hidden>
+              <div class="section-header-row">
+                <h2 id="lore-viewer-title" class="section-heading">条目详情</h2>
+                <button id="btn-close-lore-viewer" class="ghost-link" type="button">收起</button>
+              </div>
+              <div id="lore-viewer-content" class="turn-prose"></div>
+            </div>
+          </section>
+
+          <section id="tab-panel-gallery" class="pane-section" role="tabpanel" hidden>
+            <div class="section-header-row">
+              <h2 class="section-heading">2K 原图立绘与剧照</h2>
+              <select id="bg-dim-select" class="select-clean" aria-label="底图亮度">
+                <option value="off">关闭底图</option>
+                <option value="low">底图柔暗</option>
+                <option value="mid" selected>底图标准</option>
+                <option value="high">底图通透</option>
+              </select>
+            </div>
+            <div class="pane-section">
+              <div class="section-header-row">
+                <span class="turn-speaker">定格最新回合剧照</span>
+                <button id="btn-generate-scene" class="action-btn" type="button">生成剧照</button>
+              </div>
+              <div class="topbar-controls">
+                <select id="scene-style-select" class="select-clean" aria-label="剧照画风">
+                  <option value="cinematic">电影写实</option>
+                  <option value="illustration">精绘插画</option>
+                  <option value="film">胶片纪实</option>
+                </select>
+                <select id="scene-framing-select" class="select-clean" aria-label="剧照构图">
+                  <option value="duo">双人同框</option>
+                  <option value="heroine">女主特写</option>
+                  <option value="scenery">氛围空镜</option>
+                </select>
+                <select id="scene-aspect-select" class="select-clean" aria-label="剧照画幅">
+                  <option value="landscape">横幅 16:9</option>
+                  <option value="portrait">竖幅 4:5</option>
+                  <option value="square">方幅 1:1</option>
+                </select>
+              </div>
+            </div>
+            <div id="gallery-grid" class="gallery-grid"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 本机安全鉴权解锁门禁（零免密、零 HTML 内嵌密钥） -->
+  <div id="auth-overlay" class="overlay-backdrop" hidden>
+    <form id="auth-form" class="auth-dialog obsidian-glass">
+      <h1>解锁黑曜桌面工作台</h1>
+      <p class="turn-time">请输入 Mac 网关配对密钥，或在终端运行 node open-desktop.cjs --open 一键获取单次令牌进入。</p>
+      <div class="pane-section">
+        <input class="visually-hidden" type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true">
+        <label class="turn-speaker" for="auth-key-input">网关访问密钥</label>
+        <input id="auth-key-input" class="text-input" type="password" autocomplete="current-password" placeholder="粘贴 STATE/access-key 内容" required>
+      </div>
+      <p id="auth-error-msg" class="status-banner-error" hidden></p>
+      <div class="section-header-row pane-section">
+        <span id="auth-gateway-id" class="turn-time"></span>
+        <button id="btn-auth-submit" class="action-btn action-btn-primary" type="submit">验证并解锁</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 回家分叉审阅合并台（Diff & Merge Desk） -->
+  <div id="merge-desk-overlay" class="overlay-backdrop" hidden>
+    <div class="merge-desk-sheet obsidian-glass" role="dialog" aria-modal="true" aria-labelledby="merge-desk-title">
+      <header class="topbar obsidian-bar">
+        <div class="topbar-brand-group">
+          <h2 id="merge-desk-title" class="section-heading">回家分叉审阅合并台</h2>
+          <span id="merge-desk-subtitle" class="active-book-meta">对接仓外 forks 快照与 WAL 原子落盘</span>
+        </div>
+        <div class="topbar-controls">
+          <label class="turn-time">
+            <input id="chk-show-resolved-forks" type="checkbox"> 显示已归档记录
+          </label>
+          <button id="btn-close-merge-desk" class="action-btn" type="button">关闭</button>
+        </div>
+      </header>
+
+      <div class="merge-desk-body">
+        <aside class="pane-scroll">
+          <h3 class="turn-speaker">离线分叉列表</h3>
+          <ul id="merge-forks-list" class="item-list"></ul>
+        </aside>
+
+        <section class="diff-pane">
+          <div class="topbar obsidian-bar">
+            <div id="merge-file-tabs" class="segmented" role="tablist" aria-label="档案文件切换">
+              <button type="button" role="tab" data-merge-file="record.md" aria-selected="true">剧情记录.md</button>
+              <button type="button" role="tab" data-merge-file="state.json" aria-selected="false">关系状态.json</button>
+              <button type="button" role="tab" data-merge-file="cast_memory.json" aria-selected="false">配角记忆.json</button>
+            </div>
+
+            <div id="merge-view-mode" class="segmented" role="group" aria-label="审阅或手工编辑模式">
+              <button type="button" data-merge-mode="diff" aria-pressed="true">差异对比 (Mac 头 → 手机分支)</button>
+              <button type="button" data-merge-mode="edit" aria-pressed="false">手工合并编辑</button>
+            </div>
+          </div>
+
+          <div id="merge-commits-banner" class="pane-footer"></div>
+          <div id="merge-diff-scroll" class="diff-scroll"></div>
+          <div id="merge-editor-wrap" class="diff-scroll" hidden>
+            <textarea id="merge-editor-textarea" class="merge-editor" spellcheck="false"></textarea>
+          </div>
+        </section>
+      </div>
+
+      <footer class="topbar obsidian-bar">
+        <span id="merge-status-msg" class="turn-time">选择左侧分叉快照开始审阅</span>
+        <div class="topbar-controls">
+          <button id="btn-fork-ignore" class="action-btn" type="button" disabled>归档忽略此分支</button>
+          <button id="btn-fork-save-manual" class="action-btn" type="button" disabled>保存手工合并 (WAL)</button>
+          <button id="btn-fork-adopt-phone" class="action-btn action-btn-primary" type="button" disabled>一键采纳手机分支</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 结构化 ((存档)) 增量预演确认抽屉 -->
+  <div id="archive-modal-overlay" class="overlay-backdrop" hidden>
+    <div class="auth-dialog obsidian-glass" role="dialog" aria-modal="true" aria-labelledby="archive-modal-title">
+      <h2 id="archive-modal-title" class="section-heading">结构化存档提案预演</h2>
+      <div id="archive-modal-body" class="pane-section"></div>
+      <p id="archive-modal-error" class="status-banner-error" hidden></p>
+      <div class="section-header-row pane-section">
+        <button id="btn-archive-cancel" class="ghost-link" type="button">取消</button>
+        <button id="btn-archive-commit" class="action-btn action-btn-primary" type="button" disabled>原子写入三份档案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2K 原图零模糊灯箱 -->
+  <div id="lightbox-overlay" class="overlay-backdrop" hidden>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" alt="">
+      <figcaption class="topbar-controls">
+        <span id="lightbox-caption" class="turn-speaker"></span>
+        <button id="btn-lightbox-set-bg" class="action-btn" type="button">设为当前阅读底图</button>
+        <button id="btn-lightbox-close" class="action-btn action-btn-primary" type="button">关闭 (Esc)</button>
+      </figcaption>
+    </figure>
+  </div>
+
+  <script type="module" src="/desktop/assets/app.mjs"></script>
+</body>
+</html>

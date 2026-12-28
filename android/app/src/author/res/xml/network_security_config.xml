@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Cleartext ONLY for USB ADB reverse loopback (127.0.0.1 / localhost) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+    <!-- Trust system CAs + user-installed local gateway CA for encrypted Wi-Fi HTTPS.
+         Alternatively, place your own self-signed gateway_ca.crt in app/src/author/res/raw/
+         and add <certificates src="@raw/gateway_ca" /> below before building. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
